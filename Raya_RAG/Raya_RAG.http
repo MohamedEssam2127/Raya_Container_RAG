@@ -1,0 +1,11 @@
+@Raya_RAG_HostAddress = http://localhost:5029
+
+GET {{Raya_RAG_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{Raya_RAG_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
