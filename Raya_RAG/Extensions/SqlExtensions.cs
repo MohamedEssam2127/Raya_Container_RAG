@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Raya_RAG.Data;
+using Raya_RAG.Interfaces;
 using Raya_RAG.Services;
 
 namespace Raya_RAG.Extensions;

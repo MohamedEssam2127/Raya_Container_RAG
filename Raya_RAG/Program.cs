@@ -11,6 +11,9 @@ builder.Services.AddQdrant(builder.Configuration);
 // 2. Register SQL Server (EF Core) & Container Service
 builder.Services.AddSqlServer(builder.Configuration);
 
+// Register Semantic Kernel, Gemini, and the RAG agent.
+builder.Services.AddGeminiAgent(builder.Configuration);
+
 // 3. Register Controllers & Swagger
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();

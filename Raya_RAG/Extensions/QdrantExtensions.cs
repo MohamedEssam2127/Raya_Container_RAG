@@ -1,4 +1,5 @@
 using Qdrant.Client;
+using Raya_RAG.Interfaces;
 using Raya_RAG.Services;
 
 namespace Raya_RAG.Extensions;

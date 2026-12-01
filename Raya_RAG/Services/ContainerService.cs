@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Raya_RAG.Data;
+using Raya_RAG.Interfaces;
 using Raya_RAG.Models;
 
 namespace Raya_RAG.Services;
@@ -19,19 +20,19 @@ public class ContainerService : IContainerService
     /// <summary>
     /// Returns all rows from dbo.Containers.
     /// </summary>
-    public async Task<List<ContainerViewItem>> GetAllContainersAsync()
+    public async Task<List<ContainerViewItem>> GetAllContainersAsync(CancellationToken cancellationToken = default)
     {
-        return await _db.Containers.AsNoTracking().ToListAsync();
+        return await _db.Containers.AsNoTracking().ToListAsync(cancellationToken);
     }
 
     /// <summary>
     /// Finds a single container by its serial number.
     /// Returns null if not found.
     /// </summary>
-    public async Task<ContainerViewItem?> GetContainerBySerialAsync(string serial)
+    public async Task<ContainerViewItem?> GetContainerBySerialAsync(string serial, CancellationToken cancellationToken = default)
     {
         return await _db.Containers
             .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.ContainerSerial == serial);
+            .FirstOrDefaultAsync(c => c.ContainerSerial == serial, cancellationToken);
     }
 }

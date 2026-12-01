@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using Raya_RAG.Services;
+using Raya_RAG.Interfaces;
 
 namespace Raya_RAG.Controllers;
 
