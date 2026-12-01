@@ -1,7 +1,9 @@
 using Microsoft.SemanticKernel;
+using Microsoft.SemanticKernel.Connectors.Google;
 using Raya_RAG.Interfaces;
 using Raya_RAG.Models;
 using Raya_RAG.Prompts;
+using System.Diagnostics;
 using System.Text;
 
 namespace Raya_RAG.Services;
@@ -75,17 +77,85 @@ public sealed class RagAgentService : IRagAgentService
         ?? Environment.GetEnvironmentVariable("GEMINI_MODEL_ID")
         ?? "gemini-3.5-flash-lite";
 
-    public async Task<string> AskAsync(string question, CancellationToken cancellationToken = default)
+    public async Task<BotAskResult> AskAsync(string question, CancellationToken cancellationToken = default)
     {
-        // Retrieval happens before Gemini is called. Gemini receives only the
-        // relevant container payloads, so the answer stays grounded in Qdrant.
-        var results = await _qdrantService.SearchAsync(question, 5, cancellationToken);
-        var context = BuildContext(results);
+        var totalStopwatch = Stopwatch.StartNew();
 
+        // Retrieval happens before Gemini is called. Limit = 1 keeps context small and fast.
+        var qdrantStopwatch = Stopwatch.StartNew();
+        var results = await _qdrantService.SearchAsync(question, 1, cancellationToken);
+        qdrantStopwatch.Stop();
+
+        // If Qdrant finds nothing, skip Gemini completely (0 LLM latency, 0 tokens).
+        if (results.Count == 0)
+        {
+            totalStopwatch.Stop();
+            var notFoundAnswer = ContainsArabic(question)
+                ? "لم يتم العثور على الحاوية في السجلات."
+                : "The container was not found in the records.";
+
+            return new BotAskResult(
+                Question: question,
+                Answer: notFoundAnswer,
+                Route: "QdrantEmptySkippedLlm",
+                RetrievedCount: 0,
+                QdrantCalled: true,
+                LlmCalled: false,
+                Timing: new ResponseTimingMs(
+                    GuardMs: 0,
+                    QdrantMs: qdrantStopwatch.ElapsedMilliseconds,
+                    LlmMs: 0,
+                    TotalMs: totalStopwatch.ElapsedMilliseconds),
+                Tokens: new TokenUsage(0, 0, 0, 0));
+        }
+
+        var context = BuildContext(results);
         var prompt = ContainerRagPrompt.Build(question, context);
 
+        var llmStopwatch = Stopwatch.StartNew();
         var result = await _kernel.InvokePromptAsync(prompt, cancellationToken: cancellationToken);
-        return result.ToString().Trim();
+        llmStopwatch.Stop();
+        totalStopwatch.Stop();
+
+        var tokens = ExtractTokenUsage(result.Metadata);
+
+        return new BotAskResult(
+            Question: question,
+            Answer: result.ToString().Trim(),
+            Route: "QdrantToGemini",
+            RetrievedCount: results.Count,
+            QdrantCalled: true,
+            LlmCalled: true,
+            Timing: new ResponseTimingMs(
+                GuardMs: 0,
+                QdrantMs: qdrantStopwatch.ElapsedMilliseconds,
+                LlmMs: llmStopwatch.ElapsedMilliseconds,
+                TotalMs: totalStopwatch.ElapsedMilliseconds),
+            Tokens: tokens);
+    }
+
+    private static TokenUsage ExtractTokenUsage(IReadOnlyDictionary<string, object?>? metadata)
+    {
+        if (metadata is null)
+            return new TokenUsage(0, 0, 0, 0);
+
+        var geminiMetadata = metadata as GeminiMetadata ?? GeminiMetadata.FromDictionary(metadata);
+
+        return new TokenUsage(
+            InputTokens: geminiMetadata.PromptTokenCount,
+            OutputTokens: geminiMetadata.CandidatesTokenCount,
+            ThinkingTokens: geminiMetadata.ThoughtsTokenCount,
+            TotalTokens: geminiMetadata.TotalTokenCount);
+    }
+
+    private static bool ContainsArabic(string text)
+    {
+        foreach (var ch in text)
+        {
+            if (ch is >= '\u0600' and <= '\u06FF')
+                return true;
+        }
+        return false;
     }
 
     private static string BuildContext(IReadOnlyList<QdrantSearchResult> results)

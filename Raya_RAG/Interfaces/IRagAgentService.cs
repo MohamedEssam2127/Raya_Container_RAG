@@ -4,6 +4,6 @@ namespace Raya_RAG.Interfaces;
 
 public interface IRagAgentService
 {
-    Task<string> AskAsync(string question, CancellationToken cancellationToken = default);
+    Task<BotAskResult> AskAsync(string question, CancellationToken cancellationToken = default);
     Task<GeminiHealthResult> TestGeminiAsync(CancellationToken cancellationToken = default);
 }

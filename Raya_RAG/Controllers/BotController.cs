@@ -42,8 +42,8 @@ public sealed class BotController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Question))
             return BadRequest(new { message = "Question is required." });
 
-        var answer = await _agent.AskAsync(request.Question, cancellationToken);
-        return Ok(new { question = request.Question, answer });
+        var result = await _agent.AskAsync(request.Question, cancellationToken);
+        return Ok(result);
     }
 }
 
